@@ -5,8 +5,10 @@ Built for **GitHub Game Off 2026** (Theme: **SHIFT**).
 **Two keys. Six gears. One endless neon highway.**
 
 ## How to Play
-- **`Right Shift`** (or `→` / `D` / Right Paddle) — **UPSHIFT**: Hit it in the glowing **REDLINE** RPM zone for a Perfect Shift, turbo boost, and combo multiplier. Smash through **Overdrive Gates** in high gears!
-- **`Left Shift`** (or `←` / `A` / Left Paddle) — **DOWNSHIFT**: Heel-toe downshift before **Speed-Trap / Hairpin Gates** to drop into the safe gear range, drift with sparks, and keep your multiplier alive!
+- **`Right Shift`** (or `→` / `D` / Right Paddle) — **UPSHIFT**: Nail the `3-2-1-SHIFT!` Hyper Launch, hit `R-SHIFT` in the glowing **REDLINE** RPM zone for turbo boosts & combo multipliers, and smash through **Overdrive Gates** in high gears!
+- **`Left Shift`** (or `←` / `A` / Left Paddle) — **DOWNSHIFT**: Heel-toe downshift before **Speed-Trap / Hairpin Gates** to drop into the safe gear range, drift with neon tire trails, and vent engine heat.
+- **`Left Shift + Right Shift` together** (or click the **PHASE** bar when full) — **HYPER-PHASE**: Shift reality into an unstoppable wireframe-neon dimension for 5 seconds (`2x` score, `0%` heat, smash through any gate!).
+- **Overtake THE PHANTOM**: Reel in and pass the holographic rival coupe for massive overtake bonuses and higher arcade grades (`C` → `S+`).
 - **`M`** — Toggle Web Audio synthwave soundtrack & engine audio.
 
 ## Tech Stack

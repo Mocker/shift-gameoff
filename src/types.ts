@@ -1,6 +1,8 @@
-export type GamePhase = 'title' | 'playing' | 'gameover';
+export type GamePhase = 'title' | 'countdown' | 'playing' | 'gameover';
 
 export type GateKind = 'downshift' | 'overdrive' | 'coolant';
+
+export type RunGrade = 'S+' | 'S' | 'A' | 'B' | 'C';
 
 export interface GearSpec {
   gear: number;
@@ -22,6 +24,7 @@ export const GEARS: GearSpec[] = [
 export const REDLINE_MIN = 0.77;
 export const REDLINE_MAX = 0.94;
 export const MAX_SHIELDS = 3;
+export const PHASE_DURATION_SEC = 5.0;
 
 export interface SectorPalette {
   name: string;
@@ -75,7 +78,7 @@ export const SECTORS: SectorPalette[] = [
 export interface ActiveGate {
   id: number;
   kind: GateKind;
-  z: number; // Distance in front of player (starts ~240, hits at 0)
+  z: number; // Distance in front of player (starts ~235, hits at 0)
   targetGear: number; // maxGear for downshift, minGear for overdrive, 0 for coolant
   curveDir: number; // -1, 0, or 1 for banked hairpin feel
   resolved: boolean;
@@ -85,11 +88,12 @@ export interface CalloutEvent {
   id: number;
   text: string;
   subtext?: string;
-  tone: 'perfect' | 'good' | 'warn' | 'danger' | 'sector';
+  tone: 'perfect' | 'good' | 'warn' | 'danger' | 'sector' | 'phase';
 }
 
 export interface HudSnapshot {
   phase: GamePhase;
+  countdownText: string | null;
   gear: number;
   rpm: number; // 0..1
   speedKmh: number;
@@ -103,11 +107,18 @@ export interface HudSnapshot {
   distanceKm: number;
   topSpeedKmh: number;
   perfectShifts: number;
+  overtakes: number;
+  grade: RunGrade;
   sectorIndex: number;
   sectorName: string;
   inRedline: boolean;
   isOverheating: boolean;
   muted: boolean;
+  phaseCharge: number; // 0..1
+  phaseActive: boolean;
+  phaseRemaining: number;
+  rivalGapMeters: number;
+  glitchFlash: number; // 0..1
   nextGate: {
     kind: GateKind;
     targetGear: number;

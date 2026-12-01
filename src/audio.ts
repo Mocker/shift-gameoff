@@ -1,6 +1,8 @@
 /**
- * Procedural Web Audio API sound engine for REDLINE // SHIFT.
- * Zero external audio files required — 100% deterministic in browser.
+ * Procedural Web Audio API sound engine for REDLINE // SHIFT (V2).
+ * Features RPM-synced dual-osc engine, sector key-shifting 124 BPM synthwave
+ * soundtrack (kick, snare, bass, arp, 16th hi-hats, Gear-6/Phase lead),
+ * and tactile SFX.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -15,14 +17,22 @@ export class SoundEngine {
   private musicTimer = 0;
   private stepIndex = 0;
   private currentGear = 1;
+  private currentSector = 0;
+  private phaseActive = false;
   private isPlaying = false;
 
-  // Synthwave bass + arp notes (D minor / Outrun feel)
+  // Base D minor synthwave patterns
   private readonly bassNotes = [73.42, 73.42, 87.31, 73.42, 65.41, 65.41, 58.27, 65.41]; // D2, F2, C2, Bb1
   private readonly arpNotes = [
     293.66, 349.23, 440.0, 523.25, 587.33, 523.25, 440.0, 349.23,
     261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63,
   ];
+  private readonly leadNotes = [
+    587.33, 0, 659.25, 0, 698.46, 0, 880.0, 0,
+    783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0,
+  ];
+  // Musical key shifts per sector (semitones: D -> E -> G -> A)
+  private readonly sectorSemitones = [0, 2, 5, 7];
 
   public init(): void {
     if (this.started) {
@@ -32,7 +42,9 @@ export class SoundEngine {
       return;
     }
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
@@ -83,38 +95,57 @@ export class SoundEngine {
     return this.muted;
   }
 
-  public update(dt: number, playing: boolean, gear: number, rpm: number, isOverheating: boolean): void {
-    this.isPlaying = playing;
+  public update(
+    dt: number,
+    engineActive: boolean,
+    musicActive: boolean,
+    gear: number,
+    rpm: number,
+    isOverheating: boolean,
+    sectorIndex: number,
+    phaseActive: boolean
+  ): void {
+    this.isPlaying = musicActive;
     this.currentGear = gear;
+    this.currentSector = sectorIndex;
+    this.phaseActive = phaseActive;
 
     if (!this.ctx || !this.engineOsc1 || !this.engineOsc2 || !this.engineFilter || !this.engineGain) {
       return;
     }
 
     const now = this.ctx.currentTime;
-    if (playing) {
-      const baseFreq = 46 + gear * 11 + rpm * (95 + gear * 14);
+    if (engineActive) {
+      const phasePitch = phaseActive ? 1.18 : 1.0;
+      const baseFreq = (46 + gear * 11 + rpm * (95 + gear * 14)) * phasePitch;
       this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
       this.engineOsc2.frequency.setTargetAtTime(baseFreq * 1.995, now, 0.03);
-      this.engineFilter.frequency.setTargetAtTime(240 + rpm * 1500 + gear * 140, now, 0.04);
+      this.engineFilter.frequency.setTargetAtTime(240 + rpm * 1550 + gear * 140, now, 0.04);
       this.engineGain.gain.setTargetAtTime(0.11 + rpm * 0.06, now, 0.05);
 
-      // Subtle overheat alarm tick
-      if (isOverheating && Math.floor(now * 8) !== Math.floor((now - dt) * 8)) {
+      if (musicActive && isOverheating && Math.floor(now * 8) !== Math.floor((now - dt) * 8)) {
         this.playTone(980, 0.04, 'square', 0.05, 840);
       }
 
-      // Adaptive 124 BPM 16th-note synthwave pulse
-      const stepDuration = 60 / 124 / 4; // ~0.121s
-      this.musicTimer += dt;
-      if (this.musicTimer >= stepDuration) {
-        this.musicTimer -= stepDuration;
-        this.triggerMusicStep(this.stepIndex);
-        this.stepIndex = (this.stepIndex + 1) % 32;
+      if (musicActive) {
+        // Adaptive 124 BPM (132 BPM during Hyper-Phase!)
+        const bpm = phaseActive ? 132 : 124;
+        const stepDuration = 60 / bpm / 4;
+        this.musicTimer += dt;
+        if (this.musicTimer >= stepDuration) {
+          this.musicTimer -= stepDuration;
+          this.triggerMusicStep(this.stepIndex);
+          this.stepIndex = (this.stepIndex + 1) % 32;
+        }
       }
     } else {
       this.engineGain.gain.setTargetAtTime(0.0, now, 0.12);
     }
+  }
+
+  private transpose(freq: number): number {
+    const semi = this.sectorSemitones[this.currentSector % this.sectorSemitones.length];
+    return freq * Math.pow(2, semi / 12);
   }
 
   private triggerMusicStep(step: number): void {
@@ -124,20 +155,32 @@ export class SoundEngine {
     if (step % 4 === 0) {
       this.playKick();
     }
-    // Gated synth snare on 4 and 12 (beats 2 and 4)
+    // Gated synth snare on beats 2 & 4
     if (step % 8 === 4 && this.currentGear >= 2) {
       this.playSnare();
     }
-    // Driving 8th-note synth bass
+    // Crisp 16th-note hi-hat groove at Gear 4+ or Hyper-Phase
+    if ((this.currentGear >= 4 || this.phaseActive) && step % 2 === 1) {
+      this.playHiHat(step % 4 === 3 ? 0.055 : 0.03);
+    }
+    // Driving 8th-note synth bass (transposed by sector!)
     if (step % 2 === 0) {
-      const bassFreq = this.bassNotes[Math.floor(step / 4) % this.bassNotes.length];
+      const bassFreq = this.transpose(this.bassNotes[Math.floor(step / 4) % this.bassNotes.length]);
       this.playTone(bassFreq, 0.14, 'sawtooth', 0.09, bassFreq * 0.99);
     }
     // High-energy arpeggio unlocks at Gear 3+
-    if (this.currentGear >= 3) {
-      const arpFreq = this.arpNotes[step % this.arpNotes.length];
-      const octaveBoost = this.currentGear >= 5 && step % 4 === 0 ? 2 : 1;
+    if (this.currentGear >= 3 || this.phaseActive) {
+      const arpFreq = this.transpose(this.arpNotes[step % this.arpNotes.length]);
+      const octaveBoost = (this.currentGear >= 5 || this.phaseActive) && step % 4 === 0 ? 2 : 1;
       this.playTone(arpFreq * octaveBoost, 0.09, 'triangle', 0.065);
+    }
+    // Soaring synth lead melody in Gear 6 or Hyper-Phase!
+    if (this.currentGear >= 6 || this.phaseActive) {
+      const leadRaw = this.leadNotes[step % this.leadNotes.length];
+      if (leadRaw > 0) {
+        const leadFreq = this.transpose(leadRaw) * (this.phaseActive ? 1.5 : 1);
+        this.playTone(leadFreq, 0.2, 'sawtooth', 0.055, leadFreq * 1.005);
+      }
     }
   }
 
@@ -183,6 +226,32 @@ export class SoundEngine {
     noise.start(now);
   }
 
+  private playHiHat(volume: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.035);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7200;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+  }
+
   private playTone(
     freq: number,
     duration: number,
@@ -207,11 +276,19 @@ export class SoundEngine {
     osc.stop(now + duration + 0.01);
   }
 
+  public playCountdownBeep(final: boolean): void {
+    if (final) {
+      this.playTone(587.33, 0.22, 'triangle', 0.24, 880);
+      this.playTone(880, 0.28, 'sine', 0.2, 1174.66);
+    } else {
+      this.playTone(440, 0.11, 'triangle', 0.16, 420);
+    }
+  }
+
   public playPerfectUpshift(gear: number): void {
     const root = 330 + gear * 55;
     this.playTone(root, 0.16, 'triangle', 0.22, root * 1.5);
     this.playTone(root * 1.5, 0.22, 'sine', 0.16, root * 2.0);
-    // Turbo flutter chirp
     this.playTone(1400, 0.07, 'sine', 0.09, 650);
   }
 
@@ -220,9 +297,20 @@ export class SoundEngine {
   }
 
   public playDownshift(): void {
-    // Punchy heel-toe rev-match bark
     this.playTone(320, 0.12, 'sawtooth', 0.16, 150);
     this.playTone(180, 0.15, 'triangle', 0.14, 290);
+  }
+
+  public playPhaseShift(): void {
+    this.playTone(110, 0.45, 'sawtooth', 0.22, 660);
+    this.playTone(330, 0.5, 'triangle', 0.2, 1320);
+    setTimeout(() => this.playTone(880, 0.35, 'sine', 0.18, 1760), 90);
+  }
+
+  public playOvertake(): void {
+    this.playTone(440, 0.15, 'triangle', 0.2, 659.25);
+    setTimeout(() => this.playTone(659.25, 0.2, 'triangle', 0.22, 987.77), 70);
+    setTimeout(() => this.playTone(987.77, 0.28, 'sine', 0.2, 1318.5), 140);
   }
 
   public playGateSuccess(overdrive: boolean): void {
