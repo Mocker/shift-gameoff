@@ -30,3 +30,6 @@ npm run dev
 npm run build
 ```
 Zip the contents of `dist/` and upload to itch.io with **This file will be played in the browser** checked.
+
+## License
+Released under the [MIT License](./LICENSE).
