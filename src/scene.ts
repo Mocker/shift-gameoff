@@ -65,8 +65,18 @@ export class HighwayScene {
   private readonly skyMesh: THREE.Mesh;
   private readonly pylons: { group: THREE.Group; z: number }[] = [];
   private readonly pylonMat: THREE.MeshStandardMaterial;
-  private readonly skylineTowers: { group: THREE.Group; side: number; offsetX: number; z: number }[] = [];
+  private readonly skylineSlots: {
+    group: THREE.Group;
+    towerGroup: THREE.Group;
+    natureGroup: THREE.Group;
+    side: number;
+    baseOffsetX: number;
+    offsetX: number;
+    z: number;
+    seed: number;
+  }[] = [];
   private readonly skylineTrimMat: THREE.MeshBasicMaterial;
+  private readonly natureWireMat: THREE.MeshBasicMaterial;
 
   private readonly carGroup: THREE.Group;
   private readonly rivalGroup: THREE.Group;
@@ -183,9 +193,13 @@ export class HighwayScene {
     });
     this.initPylons();
 
-    // Cyber-city outer skyline silhouettes
+    // Cyber-city & countryside procedural biome scenery
     this.skylineTrimMat = new THREE.MeshBasicMaterial({
       color: initialSector.accentA,
+    });
+    this.natureWireMat = new THREE.MeshBasicMaterial({
+      color: initialSector.accentB,
+      wireframe: true,
     });
     this.initSkyline();
 
@@ -409,36 +423,94 @@ export class HighwayScene {
       roughness: 0.7,
       metalness: 0.3,
     });
-    const count = 26;
+    const hillMat = new THREE.MeshStandardMaterial({
+      color: 0x0b061d,
+      roughness: 0.9,
+    });
+    const count = 28;
     const spacing = this.roadLength / count;
 
     for (let i = 0; i < count; i++) {
       for (const side of [-1, 1]) {
         const group = new THREE.Group();
+
+        // City skyscraper variant
+        const towerGroup = new THREE.Group();
         const w = 5 + Math.random() * 8;
-        const h = 14 + Math.random() * 42;
+        const h = 14 + Math.random() * 40;
         const d = 6 + Math.random() * 7;
 
         const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
         body.position.y = h / 2;
-        group.add(body);
+        towerGroup.add(body);
 
-        // Glowing rooftop trim
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.45, d + 0.2), this.skylineTrimMat);
         roof.position.y = h + 0.22;
-        group.add(roof);
+        towerGroup.add(roof);
 
-        // Vertical neon edge strip facing the highway
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, h * 0.86, 0.28), this.skylineTrimMat);
         strip.position.set(-side * (w / 2 + 0.1), h * 0.5, d / 2);
-        group.add(strip);
+        towerGroup.add(strip);
 
-        const offsetX = side * (22 + Math.random() * 44);
+        // Countryside / Canyon variant (wireframe neon hill/mesa + synth-pine)
+        const natureGroup = new THREE.Group();
+        const hillR = 9 + Math.random() * 14;
+        const hillH = 8 + Math.random() * 18;
+        const hillCore = new THREE.Mesh(new THREE.ConeGeometry(hillR, hillH, 5), hillMat);
+        hillCore.position.y = hillH / 2;
+        const hillWire = new THREE.Mesh(new THREE.ConeGeometry(hillR + 0.15, hillH + 0.15, 5), this.natureWireMat);
+        hillWire.position.y = hillH / 2;
+        natureGroup.add(hillCore, hillWire);
+
+        // Sleek glowing cyber-pine near the roadside edge of the hill
+        const treeH = 5.5 + Math.random() * 5;
+        const tree = new THREE.Mesh(new THREE.ConeGeometry(1.6, treeH, 4), this.natureWireMat);
+        tree.position.set(-side * (hillR * 0.55), treeH / 2, 1.5);
+        natureGroup.add(tree);
+
+        group.add(towerGroup, natureGroup);
+
+        const baseOffsetX = side * (20 + Math.random() * 46);
         const z = 8 - i * spacing - Math.random() * 6;
-        group.position.set(offsetX, -0.1, z);
+        const seed = Math.random();
+        group.position.set(baseOffsetX, -0.1, z);
         this.scene.add(group);
-        this.skylineTowers.push({ group, side, offsetX, z });
+
+        const slot = {
+          group,
+          towerGroup,
+          natureGroup,
+          side,
+          baseOffsetX,
+          offsetX: baseOffsetX,
+          z,
+          seed,
+        };
+        this.configureScenerySlot(slot, SECTORS[0]);
+        this.skylineSlots.push(slot);
       }
+    }
+  }
+
+  private configureScenerySlot(
+    slot: HighwayScene['skylineSlots'][number],
+    palette: SectorPalette
+  ): void {
+    const showTower = slot.seed < palette.buildingDensity;
+    const showNature = !showTower && ((slot.seed * 7.3) % 1) < palette.treeDensity;
+
+    slot.towerGroup.visible = showTower;
+    slot.natureGroup.visible = showNature;
+
+    if (showTower) {
+      slot.towerGroup.scale.y = palette.buildingHeightScale * (0.75 + ((slot.seed * 3.7) % 0.55));
+      // Pull megacity/downtown slightly tighter to the highway; push outskirts wider
+      const spread = palette.biome === 'outskirts' ? 1.25 : palette.biome === 'megacity' ? 0.85 : 1.0;
+      slot.offsetX = slot.baseOffsetX * spread;
+    } else if (showNature) {
+      const hillScale = palette.biome === 'canyon' ? 1.35 : 0.85;
+      slot.natureGroup.scale.set(1, hillScale, 1);
+      slot.offsetX = slot.baseOffsetX * 1.15;
     }
   }
 
@@ -830,6 +902,7 @@ export class HighwayScene {
     this.pylonMat.color.setHex(palette.accentB);
     this.pylonMat.emissive.setHex(palette.accentB);
     this.skylineTrimMat.color.setHex(palette.accentA);
+    this.natureWireMat.color.setHex(palette.accentB);
     this.underglowMat.color.setHex(palette.accentB);
   }
 
@@ -897,14 +970,17 @@ export class HighwayScene {
       p.group.position.z = p.z;
     }
 
-    // Move outer cyber-city skyline towers
-    for (const t of this.skylineTowers) {
-      t.z += worldSpeed * dt;
-      if (t.z > 18) {
-        t.z -= this.roadLength;
+    // Move outer biome scenery (smoothly transitions city <-> country as props recycle at the horizon!)
+    const currentPalette = SECTORS[this.activeSector % SECTORS.length];
+    for (const slot of this.skylineSlots) {
+      slot.z += worldSpeed * dt;
+      if (slot.z > 18) {
+        slot.z -= this.roadLength;
+        slot.seed = Math.random();
+        this.configureScenerySlot(slot, currentPalette);
       }
-      t.group.position.x = this.curveX(t.z) + t.offsetX;
-      t.group.position.z = t.z;
+      slot.group.position.x = this.curveX(slot.z) + slot.offsetX;
+      slot.group.position.z = slot.z;
     }
 
     // Update 3D Rival Ghost Car ("THE PHANTOM")

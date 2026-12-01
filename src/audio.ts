@@ -12,6 +12,13 @@ export class SoundEngine {
   private engineFilter: BiquadFilterNode | null = null;
   private engineGain: GainNode | null = null;
 
+  // Optional custom MP3 soundtrack (drop public/assets/soundtrack.mp3 to override procedural music)
+  private customTrackLoaded = false;
+  private customTrackAttempted = false;
+  private customTrackSource: AudioBufferSourceNode | null = null;
+  private customTrackGain: GainNode | null = null;
+  private customTrackBuffer: AudioBuffer | null = null;
+
   private muted = false;
   private started = false;
   private musicTimer = 0;
@@ -77,6 +84,47 @@ export class SoundEngine {
     this.engineOsc1.start();
     this.engineOsc2.start();
     this.started = true;
+
+    if (!this.customTrackAttempted) {
+      this.customTrackAttempted = true;
+      void this.tryLoadCustomSoundtrack();
+    }
+  }
+
+  private async tryLoadCustomSoundtrack(): Promise<void> {
+    if (!this.ctx || !this.masterGain) return;
+    try {
+      const res = await fetch('./assets/soundtrack.mp3');
+      if (!res.ok) return;
+      const contentType = res.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html')) return; // Vite SPA fallback check
+      const arr = await res.arrayBuffer();
+      this.customTrackBuffer = await this.ctx.decodeAudioData(arr);
+      this.customTrackGain = this.ctx.createGain();
+      this.customTrackGain.gain.value = 0;
+      this.customTrackGain.connect(this.masterGain);
+      this.customTrackLoaded = true;
+      this.startCustomTrackLoop();
+    } catch {
+      // No custom soundtrack present — seamlessly use procedural synthwave soundtrack
+    }
+  }
+
+  private startCustomTrackLoop(): void {
+    if (!this.ctx || !this.customTrackBuffer || !this.customTrackGain) return;
+    if (this.customTrackSource) {
+      try {
+        this.customTrackSource.stop();
+      } catch {
+        // ignore
+      }
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.customTrackBuffer;
+    src.loop = true;
+    src.connect(this.customTrackGain);
+    src.start(0);
+    this.customTrackSource = src;
   }
 
   public setMuted(muted: boolean): void {
@@ -128,18 +176,28 @@ export class SoundEngine {
       }
 
       if (musicActive) {
-        // Adaptive 124 BPM (132 BPM during Hyper-Phase!)
-        const bpm = phaseActive ? 132 : 124;
-        const stepDuration = 60 / bpm / 4;
-        this.musicTimer += dt;
-        if (this.musicTimer >= stepDuration) {
-          this.musicTimer -= stepDuration;
-          this.triggerMusicStep(this.stepIndex);
-          this.stepIndex = (this.stepIndex + 1) % 32;
+        if (this.customTrackLoaded && this.customTrackGain && this.customTrackSource) {
+          this.customTrackGain.gain.setTargetAtTime(0.68, now, 0.2);
+          this.customTrackSource.playbackRate.setTargetAtTime(phaseActive ? 1.055 : 1.0, now, 0.15);
+        } else {
+          // Adaptive 124 BPM (132 BPM during Hyper-Phase!)
+          const bpm = phaseActive ? 132 : 124;
+          const stepDuration = 60 / bpm / 4;
+          this.musicTimer += dt;
+          if (this.musicTimer >= stepDuration) {
+            this.musicTimer -= stepDuration;
+            this.triggerMusicStep(this.stepIndex);
+            this.stepIndex = (this.stepIndex + 1) % 32;
+          }
         }
+      } else if (this.customTrackLoaded && this.customTrackGain) {
+        this.customTrackGain.gain.setTargetAtTime(0.18, now, 0.25);
       }
     } else {
       this.engineGain.gain.setTargetAtTime(0.0, now, 0.12);
+      if (this.customTrackLoaded && this.customTrackGain) {
+        this.customTrackGain.gain.setTargetAtTime(0.16, now, 0.35);
+      }
     }
   }
 

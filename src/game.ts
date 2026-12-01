@@ -12,6 +12,7 @@ import {
   REDLINE_MIN,
   RunGrade,
   SECTORS,
+  ZONE_DURATION_SEC,
 } from './types';
 
 const BEST_SCORE_KEY = 'redline_shift_best_v1';
@@ -402,7 +403,7 @@ export class RedlineGame {
     this.gates.push({
       id: this.nextGateId++,
       kind,
-      z: 235,
+      z: 255,
       targetGear,
       curveDir,
       resolved: false,
@@ -540,18 +541,23 @@ export class RedlineGame {
       }
     }
 
-    // Sector progression every 25 seconds
-    const nextSector = Math.floor(this.runTime / 25);
+    // Zone progression every ZONE_DURATION_SEC (~40s per zone -> ~4-minute full 6-zone road trip!)
+    const nextSector = Math.floor(this.runTime / ZONE_DURATION_SEC);
     if (nextSector > this.sectorIndex) {
       this.sectorIndex = nextSector;
       const sectorName = SECTORS[this.sectorIndex % SECTORS.length].name;
-      this.pushCallout('SECTOR SHIFT!', sectorName, 'sector');
+      let sub = sectorName;
+      if (this.shields < MAX_SHIELDS) {
+        this.shields += 1;
+        sub = `${sectorName}  •  +1 SHIELD REPAIRED`;
+      }
+      this.pushCallout('ZONE SHIFT!', sub, 'sector');
       this.audio.playSectorShift();
       this.scene.spawnBurst(0xc84bff, 22, 11);
     }
 
     const spec = GEARS[this.gear - 1];
-    const paceMult = 1 + Math.min(0.45, this.sectorIndex * 0.08);
+    const paceMult = 1 + Math.min(0.45, this.sectorIndex * 0.065);
     this.rpm = Math.min(1.0, this.rpm + spec.rpmRate * paceMult * dt);
 
     // Compute smooth live speed
@@ -586,9 +592,9 @@ export class RedlineGame {
       this.rivalGapMeters = 95;
     }
 
-    // Engine overheat logic (disabled during Hyper-Phase)
+    // Engine overheat logic (disabled during Hyper-Phase, gentler ramp for longer runs)
     if (!this.phaseActive && this.rpm >= 0.965) {
-      this.heat = Math.min(1.0, this.heat + dt * 0.42);
+      this.heat = Math.min(1.0, this.heat + dt * 0.28);
       if (this.heat >= 1.0) {
         this.heat = 0.15;
         this.gear = Math.max(1, this.gear - 2);
@@ -597,14 +603,14 @@ export class RedlineGame {
         return;
       }
     } else {
-      this.heat = Math.max(0, this.heat - dt * 0.16);
+      this.heat = Math.max(0, this.heat - dt * 0.2);
     }
 
     // Spawn gates at readable rhythmic intervals
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnNextGate();
-      this.spawnTimer = Math.max(3.6, 5.4 - this.sectorIndex * 0.35);
+      this.spawnTimer = Math.max(4.1, 6.0 - this.sectorIndex * 0.28);
     }
 
     // Advance & resolve gates
