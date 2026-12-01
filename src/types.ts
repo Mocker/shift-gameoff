@@ -1,0 +1,120 @@
+export type GamePhase = 'title' | 'playing' | 'gameover';
+
+export type GateKind = 'downshift' | 'overdrive' | 'coolant';
+
+export interface GearSpec {
+  gear: number;
+  minKmh: number;
+  maxKmh: number;
+  rpmRate: number; // RPM fraction per second at base speed
+  label: string;
+}
+
+export const GEARS: GearSpec[] = [
+  { gear: 1, minKmh: 70, maxKmh: 145, rpmRate: 0.44, label: '1' },
+  { gear: 2, minKmh: 130, maxKmh: 205, rpmRate: 0.39, label: '2' },
+  { gear: 3, minKmh: 185, maxKmh: 265, rpmRate: 0.35, label: '3' },
+  { gear: 4, minKmh: 240, maxKmh: 325, rpmRate: 0.32, label: '4' },
+  { gear: 5, minKmh: 295, maxKmh: 385, rpmRate: 0.29, label: '5' },
+  { gear: 6, minKmh: 350, maxKmh: 450, rpmRate: 0.25, label: '6' },
+];
+
+export const REDLINE_MIN = 0.77;
+export const REDLINE_MAX = 0.94;
+export const MAX_SHIELDS = 3;
+
+export interface SectorPalette {
+  name: string;
+  roadGrid: string;
+  roadEdge: string;
+  fog: number;
+  accentA: number;
+  accentB: number;
+  sunTint: number;
+}
+
+export const SECTORS: SectorPalette[] = [
+  {
+    name: 'SECTOR 01 // SUNSET HIGHWAY',
+    roadGrid: '#ff2a85',
+    roadEdge: '#00f0ff',
+    fog: 0x160726,
+    accentA: 0xff2a85,
+    accentB: 0x00f0ff,
+    sunTint: 0xff6b9d,
+  },
+  {
+    name: 'SECTOR 02 // CYBER OVERPASS',
+    roadGrid: '#00f0ff',
+    roadEdge: '#7cff00',
+    fog: 0x061a2b,
+    accentA: 0x00f0ff,
+    accentB: 0x7cff00,
+    sunTint: 0x38f9d7,
+  },
+  {
+    name: 'SECTOR 03 // SOLAR REDLINE',
+    roadGrid: '#ff9900',
+    roadEdge: '#ff1e56',
+    fog: 0x260a0d,
+    accentA: 0xffae00,
+    accentB: 0xff1e56,
+    sunTint: 0xffb347,
+  },
+  {
+    name: 'SECTOR 04 // HYPERVOID',
+    roadGrid: '#c84bff',
+    roadEdge: '#ffffff',
+    fog: 0x120324,
+    accentA: 0xc84bff,
+    accentB: 0x00ffe5,
+    sunTint: 0xf770ff,
+  },
+];
+
+export interface ActiveGate {
+  id: number;
+  kind: GateKind;
+  z: number; // Distance in front of player (starts ~240, hits at 0)
+  targetGear: number; // maxGear for downshift, minGear for overdrive, 0 for coolant
+  curveDir: number; // -1, 0, or 1 for banked hairpin feel
+  resolved: boolean;
+}
+
+export interface CalloutEvent {
+  id: number;
+  text: string;
+  subtext?: string;
+  tone: 'perfect' | 'good' | 'warn' | 'danger' | 'sector';
+}
+
+export interface HudSnapshot {
+  phase: GamePhase;
+  gear: number;
+  rpm: number; // 0..1
+  speedKmh: number;
+  heat: number; // 0..1
+  shields: number;
+  maxShields: number;
+  score: number;
+  bestScore: number;
+  combo: number;
+  maxCombo: number;
+  distanceKm: number;
+  topSpeedKmh: number;
+  perfectShifts: number;
+  sectorIndex: number;
+  sectorName: string;
+  inRedline: boolean;
+  isOverheating: boolean;
+  muted: boolean;
+  nextGate: {
+    kind: GateKind;
+    targetGear: number;
+    distance: number;
+    satisfied: boolean;
+  } | null;
+  lastCallout: CalloutEvent | null;
+  leftShiftFlash: number;
+  rightShiftFlash: number;
+}
