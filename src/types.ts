@@ -4,6 +4,8 @@ export type GateKind = 'downshift' | 'overdrive' | 'coolant';
 
 export type RunGrade = 'S+' | 'S' | 'A' | 'B' | 'C';
 
+export type BiomeKind = 'downtown' | 'outskirts' | 'country' | 'canyon' | 'megacity' | 'horizon';
+
 export interface GearSpec {
   gear: number;
   minKmh: number;
@@ -13,21 +15,26 @@ export interface GearSpec {
 }
 
 export const GEARS: GearSpec[] = [
-  { gear: 1, minKmh: 70, maxKmh: 145, rpmRate: 0.44, label: '1' },
-  { gear: 2, minKmh: 130, maxKmh: 205, rpmRate: 0.39, label: '2' },
-  { gear: 3, minKmh: 185, maxKmh: 265, rpmRate: 0.35, label: '3' },
-  { gear: 4, minKmh: 240, maxKmh: 325, rpmRate: 0.32, label: '4' },
-  { gear: 5, minKmh: 295, maxKmh: 385, rpmRate: 0.29, label: '5' },
-  { gear: 6, minKmh: 350, maxKmh: 450, rpmRate: 0.25, label: '6' },
+  { gear: 1, minKmh: 70, maxKmh: 145, rpmRate: 0.42, label: '1' },
+  { gear: 2, minKmh: 130, maxKmh: 205, rpmRate: 0.37, label: '2' },
+  { gear: 3, minKmh: 185, maxKmh: 265, rpmRate: 0.33, label: '3' },
+  { gear: 4, minKmh: 240, maxKmh: 325, rpmRate: 0.29, label: '4' },
+  { gear: 5, minKmh: 295, maxKmh: 385, rpmRate: 0.26, label: '5' },
+  { gear: 6, minKmh: 350, maxKmh: 455, rpmRate: 0.22, label: '6' },
 ];
 
-export const REDLINE_MIN = 0.77;
+export const REDLINE_MIN = 0.76;
 export const REDLINE_MAX = 0.94;
-export const MAX_SHIELDS = 3;
-export const PHASE_DURATION_SEC = 5.0;
+export const MAX_SHIELDS = 5;
+export const ZONE_DURATION_SEC = 40;
+export const PHASE_DURATION_SEC = 5.5;
 
 export interface SectorPalette {
   name: string;
+  biome: BiomeKind;
+  buildingDensity: number; // 0..1 probability of skyscraper spawning
+  buildingHeightScale: number; // height multiplier for city towers
+  treeDensity: number; // 0..1 probability of synth-pines / hills in countryside
   roadGrid: string;
   roadEdge: string;
   fog: number;
@@ -38,7 +45,11 @@ export interface SectorPalette {
 
 export const SECTORS: SectorPalette[] = [
   {
-    name: 'SECTOR 01 // SUNSET HIGHWAY',
+    name: 'ZONE 01 // NEON DOWNTOWN',
+    biome: 'downtown',
+    buildingDensity: 0.95,
+    buildingHeightScale: 1.05,
+    treeDensity: 0.0,
     roadGrid: '#ff2a85',
     roadEdge: '#00f0ff',
     fog: 0x160726,
@@ -47,7 +58,11 @@ export const SECTORS: SectorPalette[] = [
     sunTint: 0xff6b9d,
   },
   {
-    name: 'SECTOR 02 // CYBER OVERPASS',
+    name: 'ZONE 02 // COASTAL OUTSKIRTS',
+    biome: 'outskirts',
+    buildingDensity: 0.42,
+    buildingHeightScale: 0.55,
+    treeDensity: 0.45,
     roadGrid: '#00f0ff',
     roadEdge: '#7cff00',
     fog: 0x061a2b,
@@ -56,7 +71,24 @@ export const SECTORS: SectorPalette[] = [
     sunTint: 0x38f9d7,
   },
   {
-    name: 'SECTOR 03 // SOLAR REDLINE',
+    name: 'ZONE 03 // MIDNIGHT VALLEY',
+    biome: 'country',
+    buildingDensity: 0.06,
+    buildingHeightScale: 0.35,
+    treeDensity: 0.95,
+    roadGrid: '#00d4ff',
+    roadEdge: '#ff66cc',
+    fog: 0x071224,
+    accentA: 0x2de2e6,
+    accentB: 0xff66cc,
+    sunTint: 0x72efdd,
+  },
+  {
+    name: 'ZONE 04 // SOLAR CANYON',
+    biome: 'canyon',
+    buildingDensity: 0.14,
+    buildingHeightScale: 0.65,
+    treeDensity: 0.85,
     roadGrid: '#ff9900',
     roadEdge: '#ff1e56',
     fog: 0x260a0d,
@@ -65,7 +97,24 @@ export const SECTORS: SectorPalette[] = [
     sunTint: 0xffb347,
   },
   {
-    name: 'SECTOR 04 // HYPERVOID',
+    name: 'ZONE 05 // HYPER-METRO',
+    biome: 'megacity',
+    buildingDensity: 1.0,
+    buildingHeightScale: 1.45,
+    treeDensity: 0.0,
+    roadGrid: '#ff2a85',
+    roadEdge: '#ffe600',
+    fog: 0x1a0428,
+    accentA: 0xff2a85,
+    accentB: 0xffe600,
+    sunTint: 0xff5e99,
+  },
+  {
+    name: 'ZONE 06 // REDLINE HORIZON',
+    biome: 'horizon',
+    buildingDensity: 0.65,
+    buildingHeightScale: 1.2,
+    treeDensity: 0.35,
     roadGrid: '#c84bff',
     roadEdge: '#ffffff',
     fog: 0x120324,
@@ -78,7 +127,7 @@ export const SECTORS: SectorPalette[] = [
 export interface ActiveGate {
   id: number;
   kind: GateKind;
-  z: number; // Distance in front of player (starts ~235, hits at 0)
+  z: number; // Distance in front of player (starts ~260, hits at 0)
   targetGear: number; // maxGear for downshift, minGear for overdrive, 0 for coolant
   curveDir: number; // -1, 0, or 1 for banked hairpin feel
   resolved: boolean;
