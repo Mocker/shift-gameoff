@@ -21,6 +21,13 @@ interface Spark {
   maxLife: number;
 }
 
+interface TireTrail {
+  mesh: THREE.Mesh;
+  z: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface SceneUpdateParams {
   dt: number;
   elapsed: number;
@@ -32,9 +39,12 @@ export interface SceneUpdateParams {
   boostPulse: number; // 0..1
   driftPulse: number; // 0..1
   damageFlash: number; // 0..1
+  phaseActive: boolean;
+  rivalGapMeters: number;
   sectorIndex: number;
   gates: ActiveGate[];
   playing: boolean;
+  countdown: boolean;
 }
 
 export class HighwayScene {
@@ -55,8 +65,12 @@ export class HighwayScene {
   private readonly skyMesh: THREE.Mesh;
   private readonly pylons: { group: THREE.Group; z: number }[] = [];
   private readonly pylonMat: THREE.MeshStandardMaterial;
+  private readonly skylineTowers: { group: THREE.Group; side: number; offsetX: number; z: number }[] = [];
+  private readonly skylineTrimMat: THREE.MeshBasicMaterial;
 
   private readonly carGroup: THREE.Group;
+  private readonly rivalGroup: THREE.Group;
+  private readonly rivalBodyMat: THREE.MeshBasicMaterial;
   private readonly shiftLights: THREE.MeshBasicMaterial[] = [];
   private readonly flameLeft: THREE.Mesh;
   private readonly flameRight: THREE.Mesh;
@@ -68,12 +82,15 @@ export class HighwayScene {
 
   private readonly gateVisuals = new Map<number, GateVisual>();
   private readonly sparks: Spark[] = [];
+  private readonly tireTrails: TireTrail[] = [];
   private readonly sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.75);
+  private readonly trailGeo = new THREE.PlaneGeometry(0.32, 3.2);
 
   private currentCurve = 0;
   private roadScroll = 0;
   private activeSector = 0;
   private cameraShake = 0;
+  private wasPhaseActive = false;
 
   private readonly roadLength = 260;
 
@@ -166,6 +183,12 @@ export class HighwayScene {
     });
     this.initPylons();
 
+    // Cyber-city outer skyline silhouettes
+    this.skylineTrimMat = new THREE.MeshBasicMaterial({
+      color: initialSector.accentA,
+    });
+    this.initSkyline();
+
     // Player cyber-coupe
     const carBundle = this.createCar();
     this.carGroup = carBundle.group;
@@ -174,6 +197,15 @@ export class HighwayScene {
     this.underglowMat = carBundle.underglowMat;
     this.tailLightMat = carBundle.tailLightMat;
     this.scene.add(this.carGroup);
+
+    // 3D Rival Ghost Car ("THE PHANTOM")
+    const rivalBundle = this.createRivalCar();
+    this.rivalGroup = rivalBundle.group;
+    this.rivalBodyMat = rivalBundle.bodyMat;
+    this.rivalGroup.visible = false;
+    this.scene.add(this.rivalGroup);
+
+    this.trailGeo.rotateX(-Math.PI / 2);
 
     // High-speed radial lines
     const speedBundle = this.createSpeedLines();
@@ -369,6 +401,103 @@ export class HighwayScene {
       this.scene.add(group);
       this.pylons.push({ group, z });
     }
+  }
+
+  private initSkyline(): void {
+    const towerMat = new THREE.MeshStandardMaterial({
+      color: 0x090518,
+      roughness: 0.7,
+      metalness: 0.3,
+    });
+    const count = 26;
+    const spacing = this.roadLength / count;
+
+    for (let i = 0; i < count; i++) {
+      for (const side of [-1, 1]) {
+        const group = new THREE.Group();
+        const w = 5 + Math.random() * 8;
+        const h = 14 + Math.random() * 42;
+        const d = 6 + Math.random() * 7;
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
+        body.position.y = h / 2;
+        group.add(body);
+
+        // Glowing rooftop trim
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.45, d + 0.2), this.skylineTrimMat);
+        roof.position.y = h + 0.22;
+        group.add(roof);
+
+        // Vertical neon edge strip facing the highway
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, h * 0.86, 0.28), this.skylineTrimMat);
+        strip.position.set(-side * (w / 2 + 0.1), h * 0.5, d / 2);
+        group.add(strip);
+
+        const offsetX = side * (22 + Math.random() * 44);
+        const z = 8 - i * spacing - Math.random() * 6;
+        group.position.set(offsetX, -0.1, z);
+        this.scene.add(group);
+        this.skylineTowers.push({ group, side, offsetX, z });
+      }
+    }
+  }
+
+  private createRivalCar(): { group: THREE.Group; bodyMat: THREE.MeshBasicMaterial } {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshBasicMaterial({
+      color: 0xff2a85,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0x260838,
+      transparent: true,
+      opacity: 0.55,
+    });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.52, 4.3), coreMat);
+    chassis.position.set(0, 0.55, 0);
+    const wireChassis = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.56, 4.34), bodyMat);
+    wireChassis.position.set(0, 0.55, 0);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.46, 1.85), bodyMat);
+    cabin.position.set(0, 1.0, 0.1);
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.1, 0.4), bodyMat);
+    wing.position.set(0, 1.32, 1.92);
+
+    const tailBar = new THREE.Mesh(
+      new THREE.BoxGeometry(2.05, 0.16, 0.1),
+      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+    );
+    tailBar.position.set(0, 0.78, 2.18);
+
+    // Floating PHANTOM badge above rival
+    const tagCanvas = document.createElement('canvas');
+    tagCanvas.width = 256;
+    tagCanvas.height = 64;
+    const ctx = tagCanvas.getContext('2d')!;
+    ctx.fillStyle = 'rgba(12, 3, 28, 0.82)';
+    ctx.strokeStyle = '#ff2a85';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 236, 44, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff80c0';
+    ctx.font = '900 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('👻 PHANTOM', 128, 33);
+    const tagTex = new THREE.CanvasTexture(tagCanvas);
+    tagTex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true }));
+    tag.scale.set(4.2, 1.05, 1);
+    tag.position.set(0, 2.65, 0);
+
+    group.add(chassis, wireChassis, cabin, wing, tailBar, tag);
+    return { group, bodyMat };
   }
 
   private createCar(): {
@@ -662,6 +791,21 @@ export class HighwayScene {
     }
   }
 
+  private spawnTireTrail(colorHex: number): void {
+    for (const side of [-1.06, 1.06]) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.trailGeo, mat);
+      mesh.position.set(side, 0.05, 1.65);
+      this.scene.add(mesh);
+      this.tireTrails.push({ mesh, z: 1.65, life: 0, maxLife: 0.42 });
+    }
+  }
+
   public triggerShake(amount: number): void {
     this.cameraShake = Math.max(this.cameraShake, amount);
   }
@@ -685,6 +829,7 @@ export class HighwayScene {
 
     this.pylonMat.color.setHex(palette.accentB);
     this.pylonMat.emissive.setHex(palette.accentB);
+    this.skylineTrimMat.color.setHex(palette.accentA);
     this.underglowMat.color.setHex(palette.accentB);
   }
 
@@ -700,9 +845,12 @@ export class HighwayScene {
       boostPulse,
       driftPulse,
       damageFlash,
+      phaseActive,
+      rivalGapMeters,
       sectorIndex,
       gates,
       playing,
+      countdown,
     } = params;
 
     if (sectorIndex !== this.activeSector) {
@@ -710,11 +858,27 @@ export class HighwayScene {
       this.applySectorPalette(sectorIndex);
     }
 
+    // Hyper-Phase visual dimension shift!
+    if (phaseActive !== this.wasPhaseActive) {
+      this.wasPhaseActive = phaseActive;
+      (this.gridMesh.material as THREE.MeshBasicMaterial).wireframe = phaseActive;
+      if (phaseActive) {
+        this.scene.fog = new THREE.FogExp2(0x1f0542, 0.0052);
+        this.bloomPass.strength = 0.85;
+        this.pylonMat.color.setHex(0xffe600);
+        this.pylonMat.emissive.setHex(0xffe600);
+        this.skylineTrimMat.color.setHex(0x00ffe5);
+      } else {
+        this.bloomPass.strength = 0.56;
+        this.applySectorPalette(this.activeSector);
+      }
+    }
+
     // Smooth curve interpolation
     this.currentCurve += (curveTarget - this.currentCurve) * Math.min(1, dt * 2.4);
 
     // Scroll textures based on speed
-    const worldSpeed = playing ? speedKmh * 0.24 : 28;
+    const worldSpeed = playing ? speedKmh * 0.24 : countdown ? 0 : 28;
     this.roadScroll += worldSpeed * dt;
     this.roadTexture.offset.y = (this.roadScroll * 0.055) % 1;
     this.gridTexture.offset.y = (this.roadScroll * 0.085) % 1;
@@ -731,6 +895,27 @@ export class HighwayScene {
       }
       p.group.position.x = this.curveX(p.z);
       p.group.position.z = p.z;
+    }
+
+    // Move outer cyber-city skyline towers
+    for (const t of this.skylineTowers) {
+      t.z += worldSpeed * dt;
+      if (t.z > 18) {
+        t.z -= this.roadLength;
+      }
+      t.group.position.x = this.curveX(t.z) + t.offsetX;
+      t.group.position.z = t.z;
+    }
+
+    // Update 3D Rival Ghost Car ("THE PHANTOM")
+    if (playing) {
+      this.rivalGroup.visible = rivalGapMeters > -18 && rivalGapMeters < 220;
+      const rz = -rivalGapMeters;
+      this.rivalGroup.position.set(this.curveX(rz) + 3.15, Math.sin(elapsed * 9) * 0.08, rz);
+      this.rivalGroup.rotation.y = -this.currentCurve * 0.14;
+      this.rivalBodyMat.color.setHex(rivalGapMeters < 14 ? 0xffe600 : 0xff2a85);
+    } else {
+      this.rivalGroup.visible = false;
     }
 
     // Update car dynamics (suspension, drift lean, exhaust flames, diegetic shift lights)
@@ -776,14 +961,18 @@ export class HighwayScene {
       }
     }
 
-    // Drift sparks when drifting
-    if (driftPulse > 0.25 && Math.random() < 0.7) {
-      this.spawnBurst(0xffc400, 2, 5);
+    // Drift sparks & glowing neon tire trails
+    if (playing && driftPulse > 0.22) {
+      if (Math.random() < 0.7) this.spawnBurst(0xffc400, 2, 5);
+      this.spawnTireTrail(0xff9d00);
+    } else if (playing && (boostPulse > 0.55 || phaseActive)) {
+      this.spawnTireTrail(phaseActive ? 0xffe600 : 0x00f0ff);
     }
 
     // Update speed lines
     const speedIntensity = playing ? Math.max(0, (speedKmh - 210) / 210) : 0;
-    this.speedLineMat.opacity = Math.min(0.65, speedIntensity * 0.55 + boostPulse * 0.35);
+    this.speedLineMat.color.setHex(phaseActive ? 0xffe600 : 0x80f8ff);
+    this.speedLineMat.opacity = Math.min(0.75, speedIntensity * 0.55 + boostPulse * 0.35 + (phaseActive ? 0.25 : 0));
     const linePos = this.speedLines.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < linePos.count; i += 2) {
       let z1 = linePos.getZ(i) + worldSpeed * 1.7 * dt;
@@ -795,6 +984,21 @@ export class HighwayScene {
 
     // Sync 3D Shift Gates
     this.syncGates(gates, gear, elapsed);
+
+    // Update glowing tire trails
+    for (let i = this.tireTrails.length - 1; i >= 0; i--) {
+      const tr = this.tireTrails[i];
+      tr.life += dt;
+      if (tr.life >= tr.maxLife) {
+        this.scene.remove(tr.mesh);
+        (tr.mesh.material as THREE.Material).dispose();
+        this.tireTrails.splice(i, 1);
+        continue;
+      }
+      tr.z += worldSpeed * dt;
+      tr.mesh.position.z = tr.z;
+      (tr.mesh.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - tr.life / tr.maxLife);
+    }
 
     // Update spark particles
     for (let i = this.sparks.length - 1; i >= 0; i--) {

@@ -10,6 +10,7 @@ const hud = new HudView(hudRoot, {
   onStart: () => game?.startGame(),
   onUpshift: () => game?.upshift(),
   onDownshift: () => game?.downshift(),
+  onPhaseShift: () => game?.triggerPhaseShift(),
   onToggleMute: () => game?.toggleMute(),
 });
 
