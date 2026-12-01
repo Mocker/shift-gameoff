@@ -56,7 +56,7 @@ export class SoundEngine {
 
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.42;
+    this.masterGain.gain.value = this.muted ? 0 : 0.56;
     this.masterGain.connect(this.ctx.destination);
 
     // Continuous dual-oscillator engine synth
@@ -130,7 +130,7 @@ export class SoundEngine {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.42, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.56, this.ctx.currentTime, 0.04);
     }
   }
 
@@ -169,15 +169,15 @@ export class SoundEngine {
       this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
       this.engineOsc2.frequency.setTargetAtTime(baseFreq * 1.995, now, 0.03);
       this.engineFilter.frequency.setTargetAtTime(240 + rpm * 1550 + gear * 140, now, 0.04);
-      this.engineGain.gain.setTargetAtTime(0.11 + rpm * 0.06, now, 0.05);
+      this.engineGain.gain.setTargetAtTime(0.055 + rpm * 0.032, now, 0.05);
 
       if (musicActive && isOverheating && Math.floor(now * 8) !== Math.floor((now - dt) * 8)) {
-        this.playTone(980, 0.04, 'square', 0.05, 840);
+        this.playTone(980, 0.04, 'square', 0.035, 840);
       }
 
       if (musicActive) {
         if (this.customTrackLoaded && this.customTrackGain && this.customTrackSource) {
-          this.customTrackGain.gain.setTargetAtTime(0.68, now, 0.2);
+          this.customTrackGain.gain.setTargetAtTime(1.25, now, 0.2);
           this.customTrackSource.playbackRate.setTargetAtTime(phaseActive ? 1.055 : 1.0, now, 0.15);
         } else {
           // Adaptive 124 BPM (132 BPM during Hyper-Phase!)
@@ -191,12 +191,12 @@ export class SoundEngine {
           }
         }
       } else if (this.customTrackLoaded && this.customTrackGain) {
-        this.customTrackGain.gain.setTargetAtTime(0.18, now, 0.25);
+        this.customTrackGain.gain.setTargetAtTime(0.42, now, 0.25);
       }
     } else {
       this.engineGain.gain.setTargetAtTime(0.0, now, 0.12);
       if (this.customTrackLoaded && this.customTrackGain) {
-        this.customTrackGain.gain.setTargetAtTime(0.16, now, 0.35);
+        this.customTrackGain.gain.setTargetAtTime(0.36, now, 0.35);
       }
     }
   }
@@ -336,61 +336,61 @@ export class SoundEngine {
 
   public playCountdownBeep(final: boolean): void {
     if (final) {
-      this.playTone(587.33, 0.22, 'triangle', 0.24, 880);
-      this.playTone(880, 0.28, 'sine', 0.2, 1174.66);
+      this.playTone(587.33, 0.22, 'triangle', 0.15, 880);
+      this.playTone(880, 0.28, 'sine', 0.13, 1174.66);
     } else {
-      this.playTone(440, 0.11, 'triangle', 0.16, 420);
+      this.playTone(440, 0.11, 'triangle', 0.1, 420);
     }
   }
 
   public playPerfectUpshift(gear: number): void {
     const root = 330 + gear * 55;
-    this.playTone(root, 0.16, 'triangle', 0.22, root * 1.5);
-    this.playTone(root * 1.5, 0.22, 'sine', 0.16, root * 2.0);
-    this.playTone(1400, 0.07, 'sine', 0.09, 650);
+    this.playTone(root, 0.16, 'triangle', 0.13, root * 1.5);
+    this.playTone(root * 1.5, 0.22, 'sine', 0.1, root * 2.0);
+    this.playTone(1400, 0.07, 'sine', 0.06, 650);
   }
 
   public playEarlyShift(): void {
-    this.playTone(220, 0.08, 'triangle', 0.12, 180);
+    this.playTone(220, 0.08, 'triangle', 0.07, 180);
   }
 
   public playDownshift(): void {
-    this.playTone(320, 0.12, 'sawtooth', 0.16, 150);
-    this.playTone(180, 0.15, 'triangle', 0.14, 290);
+    this.playTone(320, 0.12, 'sawtooth', 0.09, 150);
+    this.playTone(180, 0.15, 'triangle', 0.08, 290);
   }
 
   public playPhaseShift(): void {
-    this.playTone(110, 0.45, 'sawtooth', 0.22, 660);
-    this.playTone(330, 0.5, 'triangle', 0.2, 1320);
-    setTimeout(() => this.playTone(880, 0.35, 'sine', 0.18, 1760), 90);
+    this.playTone(110, 0.45, 'sawtooth', 0.14, 660);
+    this.playTone(330, 0.5, 'triangle', 0.13, 1320);
+    setTimeout(() => this.playTone(880, 0.35, 'sine', 0.11, 1760), 90);
   }
 
   public playOvertake(): void {
-    this.playTone(440, 0.15, 'triangle', 0.2, 659.25);
-    setTimeout(() => this.playTone(659.25, 0.2, 'triangle', 0.22, 987.77), 70);
-    setTimeout(() => this.playTone(987.77, 0.28, 'sine', 0.2, 1318.5), 140);
+    this.playTone(440, 0.15, 'triangle', 0.12, 659.25);
+    setTimeout(() => this.playTone(659.25, 0.2, 'triangle', 0.13, 987.77), 70);
+    setTimeout(() => this.playTone(987.77, 0.28, 'sine', 0.12, 1318.5), 140);
   }
 
   public playGateSuccess(overdrive: boolean): void {
     if (overdrive) {
-      this.playTone(523.25, 0.18, 'triangle', 0.2);
-      setTimeout(() => this.playTone(659.25, 0.18, 'triangle', 0.2), 55);
-      setTimeout(() => this.playTone(783.99, 0.26, 'sine', 0.22), 110);
+      this.playTone(523.25, 0.18, 'triangle', 0.12);
+      setTimeout(() => this.playTone(659.25, 0.18, 'triangle', 0.12), 55);
+      setTimeout(() => this.playTone(783.99, 0.26, 'sine', 0.14), 110);
     } else {
-      this.playTone(440, 0.12, 'sine', 0.16, 587.33);
-      setTimeout(() => this.playTone(587.33, 0.18, 'triangle', 0.16), 60);
+      this.playTone(440, 0.12, 'sine', 0.1, 587.33);
+      setTimeout(() => this.playTone(587.33, 0.18, 'triangle', 0.1), 60);
     }
   }
 
   public playDamage(): void {
-    this.playTone(160, 0.32, 'sawtooth', 0.26, 42);
-    this.playTone(115, 0.36, 'square', 0.18, 34);
+    this.playTone(160, 0.32, 'sawtooth', 0.16, 42);
+    this.playTone(115, 0.36, 'square', 0.11, 34);
   }
 
   public playSectorShift(): void {
     const notes = [293.66, 440, 587.33, 880];
     notes.forEach((n, idx) => {
-      setTimeout(() => this.playTone(n, 0.25, 'triangle', 0.14), idx * 65);
+      setTimeout(() => this.playTone(n, 0.25, 'triangle', 0.09), idx * 65);
     });
   }
 }

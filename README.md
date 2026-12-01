@@ -17,7 +17,7 @@ Built for **GitHub Game Off 2026** (Theme: **SHIFT**).
 - Web Audio API (procedural RPM-synced engine synth + adaptive 124 BPM synthwave soundtrack)
 
 ## AI Disclosure
-Per Game Off 2026 guidelines: AI assistance (Antigravity / Gemini) was used for code scaffolding, gameplay programming, and generating the static synthwave horizon and cover art illustrations.
+Per Game Off 2026 guidelines: AI assistance (Antigravity / Gemini & Google Flow Music) was used for code scaffolding, gameplay programming, the static synthwave horizon/cover illustrations, and the background synthwave soundtrack.
 
 ## Local Development
 ```bash
