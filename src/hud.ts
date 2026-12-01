@@ -69,38 +69,35 @@ export class HudView {
     this.root.innerHTML = `
       <div id="glitch-overlay" class="glitch-overlay"></div>
 
-      <!-- TITLE OVERLAY -->
+      <!-- TITLE OVERLAY (Full-bleed art-directed arcade takeover) -->
       <div id="title-overlay" class="overlay title-overlay">
         <div class="title-bg" style="background-image: url('./assets/cover-art.jpg')"></div>
-        <div class="title-vignette"></div>
-        <div class="title-card">
-          <div class="jam-pill">GITHUB GAME OFF 2026 • THEME: SHIFT</div>
-          <h1 class="logo-title">REDLINE</h1>
-          <div class="logo-sub">// SHIFT-KEY ONLY</div>
-          <p class="tagline">Two keys. Six gears. One endless neon highway.</p>
-
-          <div class="controls-grid">
-            <div class="control-box left-box">
-              <div class="keycap">L-SHIFT</div>
-              <div class="control-name">DOWNSHIFT</div>
-              <div class="control-desc">Heel-toe drift through amber Speed-Trap gates &amp; vent heat</div>
-            </div>
-            <div class="control-box right-box">
-              <div class="keycap">R-SHIFT</div>
-              <div class="control-name">UPSHIFT</div>
-              <div class="control-desc">Hit in the gold REDLINE zone for boost &amp; smash Overdrive gates</div>
+        <div class="title-scrim"></div>
+        <div class="title-stage">
+          <div class="title-hero">
+            <h1 class="logo-title">REDLINE</h1>
+            <p class="tagline">
+              Two shift keys. Six gears. Race from Neon Downtown through open country and back into the megacity.
+            </p>
+            <div class="title-actions">
+              <button id="btn-launch" class="cta-btn" type="button">Start run</button>
+              <span id="title-best" class="best-readout"></span>
             </div>
           </div>
 
-          <div class="phase-tip">
-            <span class="keycap mini-cap">L-SHIFT + R-SHIFT</span>
-            <span>Trigger <strong>HYPER-PHASE</strong> when meter is full (2x Score + Unstoppable!)</span>
-          </div>
-
-          <button id="btn-launch" class="cta-btn">PRESS SHIFT TO LAUNCH</button>
-          <div class="hint-row">
-            <span id="title-best" class="best-chip"></span>
-            <span class="alt-hint">Alt keys: A / D or ← / → • M: Mute</span>
+          <div class="title-controls" aria-label="Controls">
+            <div class="control-col">
+              <span class="control-key">Left Shift</span>
+              <span class="control-copy">Downshift for hairpins and cool engine heat</span>
+            </div>
+            <div class="control-col">
+              <span class="control-key">Right Shift</span>
+              <span class="control-copy">Upshift at redline for boost and Overdrive gates</span>
+            </div>
+            <div class="control-col">
+              <span class="control-key">Both Shifts</span>
+              <span class="control-copy">Trigger Hyper-Phase when charged (Alt: A/D, M to mute)</span>
+            </div>
           </div>
         </div>
       </div>
@@ -301,7 +298,7 @@ export class HudView {
     this.gameOverOverlay.classList.toggle('hidden', s.phase !== 'gameover');
 
     if (s.phase === 'title') {
-      this.titleBestEl.textContent = s.bestScore > 0 ? `PERSONAL BEST: ${s.bestScore.toLocaleString()}` : '';
+      this.titleBestEl.textContent = s.bestScore > 0 ? `Personal best: ${s.bestScore.toLocaleString()}` : 'Press either Shift key to launch';
       return;
     }
 
