@@ -63,6 +63,16 @@ export class RedlineGame {
 
   private lastLeftShiftMs = -1000;
   private lastRightShiftMs = -1000;
+  // State before the last shift made with a full PHASE bar, so the first key of an L+R chord can be undone
+  private preChordShift: {
+    gear: number;
+    rpm: number;
+    heat: number;
+    combo: number;
+    maxCombo: number;
+    perfectShifts: number;
+    score: number;
+  } | null = null;
 
   private gates: ActiveGate[] = [];
   private nextGateId = 1;
@@ -200,17 +210,44 @@ export class RedlineGame {
     if (side === 'left') {
       this.lastLeftShiftMs = now;
       if (now - this.lastRightShiftMs <= 170 && this.phaseCharge >= 1.0 && !this.phaseActive) {
+        this.undoChordFirstShift();
         this.triggerPhaseShift();
         return true;
       }
     } else {
       this.lastRightShiftMs = now;
       if (now - this.lastLeftShiftMs <= 170 && this.phaseCharge >= 1.0 && !this.phaseActive) {
+        this.undoChordFirstShift();
         this.triggerPhaseShift();
         return true;
       }
     }
+    this.preChordShift =
+      this.phaseCharge >= 1.0 && !this.phaseActive
+        ? {
+            gear: this.gear,
+            rpm: this.rpm,
+            heat: this.heat,
+            combo: this.combo,
+            maxCombo: this.maxCombo,
+            perfectShifts: this.perfectShifts,
+            score: this.score,
+          }
+        : null;
     return false;
+  }
+
+  private undoChordFirstShift(): void {
+    const prev = this.preChordShift;
+    if (!prev) return;
+    this.preChordShift = null;
+    this.gear = prev.gear;
+    this.rpm = prev.rpm;
+    this.heat = prev.heat;
+    this.combo = prev.combo;
+    this.maxCombo = prev.maxCombo;
+    this.perfectShifts = prev.perfectShifts;
+    this.score = prev.score;
   }
 
   private addPhaseCharge(amount: number): void {
